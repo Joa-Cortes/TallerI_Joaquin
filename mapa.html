@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#22416B">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<title>Los «vagos»</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+:root { --papel: #F5F1D5; --azul: #22416B; --naranja: #EC8037; --tinta: #121D2E; --tarjeta: #FAF7E6; }
+html, body, #map { margin: 0; height: 100%; font: 400 18px/1.3 "EB Garamond", Garamond, Georgia, serif; background: var(--papel); }
+.acciones { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 10px; display: flex; flex-direction: column; gap: 8px; }
+button { min-height: 48px; padding: 0 18px; background: var(--azul); color: var(--tarjeta); border: 0; border-radius: 16px; font-family: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--naranja); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="acciones"><button id="sat">Satélite</button><button id="q">Ir a Quirigua</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const QUIRIGUA = [-74.1016, 4.7095];
+const PISOS = [[1, '#F8E3BA'], [2, '#F5CE90'], [3, '#F2BC72'], [4, '#EE9F52'], [5, '#EC8037'], [6, '#D4702A'], [8, '#B0551F'], [11, '#8A3F18'], [16, '#6A2F14'], [25, '#4A200E'], [40, '#321608']]; // los mismos colores de index.html (js/config.js)
+
+// Límite de movimiento: Bogotá urbana y rural norte; corta el sur para dejar fuera Sumapaz (aproximado)
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  center: [-74.09, 4.65], zoom: 10.6, minZoom: 9, maxZoom: 19.5,
+  maxBounds: [[-74.26, 4.43], [-73.98, 4.87]], // alrededor del perímetro urbano
+  attributionControl: { compact: true, customAttribution: 'Catastro: Datos Abiertos Bogotá (CC BY 4.0)' }
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: false }), 'top-right');
+
+const botonSat = document.getElementById('sat');
+let capasBase = [], satelite = false;
+
+// Con el satélite activo se ocultan fondo, áreas y edificios del mapa base
+function mostrarSatelite(activo) {
+  satelite = activo;
+  map.setLayoutProperty('sat', 'visibility', activo ? 'visible' : 'none');
+  for (const id of capasBase) map.setLayoutProperty(id, 'visibility', activo ? 'none' : 'visible');
+  botonSat.textContent = activo ? 'Mapa' : 'Satélite';
+}
+botonSat.onclick = () => mostrarSatelite(!satelite);
+document.getElementById('q').onclick = () => map.flyTo({ center: QUIRIGUA, zoom: 16, pitch: 55, bearing: -20 });
+
+map.on('load', async () => {
+  capasBase = map.getStyle().layers.filter(l => l.type === 'background' || l.type === 'fill' || l['source-layer'] === 'building').map(l => l.id);
+  map.addSource('sat', {
+    type: 'raster', tileSize: 256, maxzoom: 19,
+    tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+    attribution: 'Imágenes © Esri, Maxar, Earthstar Geographics'
+  });
+  map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, map.getStyle().layers[0].id);
+
+  try {
+    const [construcciones, contorno] = await Promise.all(['data/quirigua_construcciones.geojson', 'data/quirigua_cluster_oficial.geojson'].map(u => fetch(u).then(r => r.json())));
+    const geometria = (contorno.features ? contorno.features[0] : contorno).geometry || contorno;
+
+    // Oculta los edificios de OSM dentro de Quirigua para no duplicarlos con el catastro
+    for (const capa of map.getStyle().layers) {
+      if (capa['source-layer'] !== 'building') continue;
+      const fuera = ['!', ['within', geometria]], filtro = map.getFilter(capa.id);
+      map.setFilter(capa.id, filtro ? ['all', filtro, fuera] : fuera);
+    }
+
+    const pisos = ['to-number', ['get', 'CONNPISOS'], 0];
+    map.addSource('construcciones', { type: 'geojson', data: construcciones });
+    map.addLayer({
+      id: 'q-3d', type: 'fill-extrusion', source: 'construcciones', minzoom: 12,
+      paint: {
+        'fill-extrusion-height': ['coalesce', ['to-number', ['get', 'altura_m']], ['case', ['>', pisos, 0], ['*', pisos, 3], 3]],
+        'fill-extrusion-color': ['interpolate', ['linear'], pisos, ...PISOS.flat()],
+        'fill-extrusion-opacity': 0.95
+      }
+    });
+    map.addSource('contorno', { type: 'geojson', data: contorno });
+    map.addLayer({ id: 'q-line', type: 'line', source: 'contorno', paint: { 'line-color': '#EC8037', 'line-width': 2.5 } });
+  } catch (e) { console.warn('Quirigua:', e); }
+
+  // Silueta: perímetro urbano. Lo de afuera se cubre con el color del papel y el borde se marca en naranja.
+  try {
+    const urbano = await fetch('data/bogota_urbano.geojson').then(r => r.json());
+    const g = (urbano.features ? urbano.features[0] : urbano).geometry || urbano;
+    const poligonos = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+    const mundo = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+    map.addSource('afuera', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [mundo, ...poligonos.map(p => p[0])] } } });
+    map.addLayer({ id: 'afuera', type: 'fill', source: 'afuera', paint: { 'fill-color': '#F5F1D5', 'fill-opacity': 0.88 } });
+    map.addSource('urbano', { type: 'geojson', data: urbano });
+    map.addLayer({ id: 'urbano-linea', type: 'line', source: 'urbano', paint: { 'line-color': '#EC8037', 'line-width': 2 } });
+  } catch (e) { console.warn('perímetro urbano:', e); }
+});
+</script>
+</body>
+</html>

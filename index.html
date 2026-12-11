@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#22416B">
+<title>Los «vagos»</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Los «Vagos»">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-camara" viewBox="0 0 24 24"><path d="M3.5 8h4l1.7-2.5h5.6L16.5 8h4v11h-17z"/><circle cx="12" cy="13.2" r="3.4"/></symbol>
+  <symbol id="i-camara-no" viewBox="0 0 24 24"><path d="M3.5 8h4l1.7-2.5h5.6L16.5 8h4v11h-17z"/><circle cx="12" cy="13.2" r="3.4"/><path d="M3 3.5l18 17"/></symbol>
+  <symbol id="i-objetivo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></symbol>
+  <symbol id="i-fijar" viewBox="0 0 24 24"><path d="M12 21.5s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10.5" r="2.3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6.5 2.5h8l4 4v15h-12z"/><path d="M14.5 2.5v4h4M9.5 12h6M9.5 16h6"/></symbol>
+  <symbol id="i-foto" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14"/><circle cx="9" cy="10" r="1.6"/><path d="m3.5 17 5.2-4.2 3.6 3 3-2.2 5.2 4"/></symbol>
+  <symbol id="i-enlace" viewBox="0 0 24 24"><path d="M10 14.2a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 9.8a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+</svg>
+
+<div id="ui">
+  <header id="rotulo" role="button" tabindex="0" aria-label="Volver a la vista inicial">
+    <h1>Los «vagos»</h1>
+    <p id="autor">Joaquín L. Cortés</p>
+  </header>
+
+  <div id="lateral">
+    <button id="bN" class="redondo" aria-label="Mirar al norte">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><g id="aguja"><path d="M12 2.5 17.5 13h-11z" fill="#EC8037"/><path d="M12 21.5 6.5 13h11z" fill="#FAF7E6"/></g></svg>
+    </button>
+    <button id="bHelp" class="redondo" aria-label="Cómo se usa el mapa">?</button>
+  </div>
+
+  <div id="pines"></div>
+  <button class="marca" id="marcaQuirigua" aria-label="Ir a Quirigua"><span>Quirigua</span></button>
+  <button class="marca verde" id="marcaAqui" aria-label="Ir a Aquí"><span>Aquí</span></button>
+
+  <div id="pie">
+    <section id="modo" class="hoja" aria-labelledby="modoT" hidden>
+      <header><h2 id="modoT">¿Dónde fijo el mapa?</h2></header>
+      <div class="cuerpo">
+        <button id="mSuelo" class="opcion" hidden><b>En el suelo o una mesa</b><span>Toca la pantalla para ponerlo.</span></button>
+        <button id="mPalma" class="opcion"><b>Sobre la palma de la mano</b><span>Usa la cámara.</span></button>
+        <button id="mNo" class="texto">Cancelar</button>
+      </div>
+    </section>
+
+    <section id="card" class="hoja" role="dialog" aria-labelledby="ct" hidden>
+      <header><h2 id="ct"></h2><button id="cx" class="cerrar" aria-label="Cerrar">&times;</button></header>
+      <div class="cuerpo"><p id="cp"></p><div id="cc"></div></div>
+    </section>
+
+    <nav id="dock" aria-label="Acciones del mapa">
+      <button id="bCam" aria-pressed="false"><svg aria-hidden="true"><use href="#i-camara"/></svg><span id="bCamTxt">Cámara</span></button>
+      <button id="bGo"><svg aria-hidden="true"><use href="#i-objetivo"/></svg><span id="bGoTxt">Ir a Quirigua</span></button>
+      <button id="bFix"><svg aria-hidden="true"><use href="#i-fijar"/></svg><span id="bFixTxt">Fijar mapa</span></button>
+    </nav>
+  </div>
+
+  <div id="lupa" role="dialog" aria-modal="true" aria-label="Figura ampliada" hidden>
+    <div class="marco"><img alt="" draggable="false"></div>
+    <button id="lx" class="redondo cerrar" aria-label="Cerrar">&times;</button>
+  </div>
+
+  <aside id="anuncio" role="status" hidden>
+    <p id="anuncioTxt"></p>
+    <button id="anuncioOk" class="si">Instalar</button>
+    <button id="anuncioX" class="cerrar" aria-label="Cerrar">&times;</button>
+  </aside>
+
+  <div id="tuto" class="hoja" role="dialog" aria-modal="true" aria-labelledby="tutoT" hidden>
+    <div class="pliego">
+      <header><span class="num">?</span><h2 id="tutoT">Cómo se usa</h2></header>
+      <div class="cuerpo">
+      <ul class="pasos">
+        <li><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v24M4 16h24M12 8l4-4 4 4M12 24l4 4 4-4M8 12l-4 4 4 4M24 12l4 4-4 4"/></svg><p><b>Arrastrar</b> mueve el mapa.</p></li>
+        <li><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="26" cy="26" r="2.2"/><path d="M9 9l6 6M15 10v5h-5M23 23l-6-6M17 22v-5h5"/></svg><p><b>Pellizcar</b> acerca o aleja.</p></li>
+        <li><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M27 16a11 11 0 1 1-3.3-7.8M27 4v5.5h-5.5"/><path d="M16 11v10M13 14l3-3 3 3M13 18l3 3 3-3"/></svg><p><b>Dos dedos</b> inclinan o giran.</p></li>
+        <li><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3v10M12 9l4 4 4-4"/><ellipse cx="16" cy="23" rx="12" ry="5"/><ellipse cx="16" cy="23" rx="5" ry="2"/></svg><p><b>Fijar mapa</b> lo pone en el suelo o en tu palma.</p></li>
+      </ul>
+      <button id="tok" class="principal">Entendido</button>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
